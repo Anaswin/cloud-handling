@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Shared File - {{ file.original_filename }}{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-lg">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">
+                        <i class="bi bi-share-fill"></i> Shared File
+                    </h3>
+                </div>
+                <div class="card-body">
+                    <div class="file-info mb-4">
+                        <h4 class="text-primary mb-3">
+                            <i class="bi bi-file-earmark-text"></i> {{ file.original_filename }}
+                        </h4>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <p class="mb-2">
+                                    <strong><i class="bi bi-person-circle"></i> Shared by:</strong> 
+                                    <span class="badge bg-secondary">{{ owner.username }}</span>
+                                </p>
+                                <p class="mb-2">
+                                    <strong><i class="bi bi-hdd"></i> File size:</strong> 
+                                    <span class="badge bg-info">{{ file.file_size|filesize }}</span>
+                                </p>
+                            </div>
+                            <div class="col-md-6">
+                                <p class="mb-2">
+                                    <strong><i class="bi bi-calendar3"></i> Uploaded:</strong> 
+                                    {{ file.upload_date.strftime('%Y-%m-%d %H:%M') }}
+                                </p>
+                                {% if share_link.expires_at %}
+                                <p class="mb-2">
+                                    <strong><i class="bi bi-clock-history"></i> Expires:</strong> 
+                                    <span class="text-danger">{{ share_link.expires_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        {% if share_link.max_downloads %}
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle"></i> 
+                            <strong>Download limit:</strong> 
+                            {{ share_link.download_count }} / {{ share_link.max_downloads }} downloads used
+                        </div>
+                        {% endif %}
+                        
+                        <!-- Simple preview for images and PDFs -->
+                        <div class="preview-container mb-3">
+                            {% set ext = file.original_filename.rsplit('.', 1)[-1] | lower %}
+                            {% if ext in ['png','jpg','jpeg','gif'] %}
+                                <img src="{{ url_for('static', filename='uploads/' + file.filename) }}" alt="preview">
+                            {% elif ext in ['pdf'] %}
+                                <iframe src="{{ url_for('static', filename='uploads/' + file.filename) }}" width="100%" height="480"></iframe>
+                            {% endif %}
+                        </div>
+                        
+                        {% if requires_password and not is_verified %}
+                        <form action="{{ url_for('verify_shared_password', token=token) }}" method="POST" class="mt-3">
+                            <div class="input-group">
+                                <input type="password" name="password" class="form-control" placeholder="Enter password to access">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="bi bi-unlock"></i> Unlock
+                                </button>
+                            </div>
+                        </form>
+                        {% else %}
+                        {% if not share_link.allow_download %}
+                        <div class="alert alert-info mt-3">
+                            <i class="bi bi-info-circle"></i> Downloads are disabled for this shared link.
+                        </div>
+                        {% endif %}
+                        <div class="text-center mt-4">
+                            <a href="{{ url_for('download_shared_file', token=token) }}" 
+                               class="btn btn-lg btn-success">
+                                <i class="bi bi-download"></i> Download File
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="share-stats mt-4 pt-3 border-top">
+                        <div class="row text-center">
+                            <div class="col">
+                                <i class="bi bi-download text-success" style="font-size: 1.5rem;"></i>
+                                <p class="mb-0 mt-1">
+                                    <strong>{{ share_link.download_count }}</strong>
+                                </p>
+                                <small class="text-muted">Downloads</small>
+                            </div>
+                            <div class="col">
+                                <i class="bi bi-link-45deg text-primary" style="font-size: 1.5rem;"></i>
+                                <p class="mb-0 mt-1">
+                                    <strong>{{ share_link.created_at.strftime('%Y-%m-%d') }}</strong>
+                                </p>
+                                <small class="text-muted">Shared on</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-footer text-center text-muted">
+                    <small>
+                        <i class="bi bi-shield-check"></i> 
+                        This file is securely shared via Cloud File Storage
+                    </small>
+                </div>
+            </div>
+            
+            <div class="text-center mt-4">
+                <p class="text-muted">
+                    Want to share your own files? 
+                    <a href="{{ url_for('register') }}" class="text-decoration-none">
+                        Sign up for free!
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border-radius: 15px;
+        overflow: hidden;
+    }
+    
+    .card-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    .file-info {
+        padding: 20px;
+        background-color: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .btn-success {
+        padding: 12px 40px;
+        border-radius: 25px;
+        transition: transform 0.2s;
+    }
+    
+    .btn-success:hover {
+        transform: scale(1.05);
+    }
+    .preview-container img, .preview-container iframe {
+        max-width: 100%;
+        border-radius: 10px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+</style>
+{% endblock %}

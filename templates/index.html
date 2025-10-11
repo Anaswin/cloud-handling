@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - Cloud File Storage{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card p-5 text-center">
+            <div class="card-body">
+                <i class="bi bi-cloud-upload-fill text-primary" style="font-size: 4rem;"></i>
+                <h1 class="display-4 mb-4">Welcome to Cloud Storage</h1>
+                <p class="lead mb-4">
+                    Store, manage, and access your files securely from anywhere.
+                    Our intelligent system detects duplicate files automatically!
+                </p>
+                
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <i class="bi bi-shield-check text-success" style="font-size: 2rem;"></i>
+                        <h5 class="mt-2">Secure Storage</h5>
+                        <p>Your files are protected with user authentication</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bi bi-files text-info" style="font-size: 2rem;"></i>
+                        <h5 class="mt-2">Duplicate Detection</h5>
+                        <p>Smart detection prevents duplicate uploads</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bi bi-download text-warning" style="font-size: 2rem;"></i>
+                        <h5 class="mt-2">Easy Access</h5>
+                        <p>Download your files anytime, anywhere</p>
+                    </div>
+                </div>
+                
+                <div class="d-grid gap-2 d-md-block">
+                    <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg px-5">
+                        <i class="bi bi-person-plus"></i> Get Started
+                    </a>
+                    <a href="{{ url_for('login') }}" class="btn btn-outline-primary btn-lg px-5">
+                        <i class="bi bi-box-arrow-in-right"></i> Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

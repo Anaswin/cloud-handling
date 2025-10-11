@@ -1,0 +1,936 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Cloud File Storage{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <!-- Upload Section -->
+        <div class="card mb-4 fade-in">
+            <div class="card-header upload-header">
+                <h3 class="card-title">
+                    <i class="bi bi-cloud-upload"></i> Upload Files
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="upload-section">
+                    <form method="POST" action="{{ url_for('upload_file') }}" enctype="multipart/form-data" id="uploadForm">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <div class="mb-3">
+                                    <input type="file" class="form-control form-control-lg" name="file" required id="fileInput">
+                                    <small class="text-muted mt-2 d-block">
+                                        <i class="bi bi-info-circle"></i> Max file size: 16MB | 
+                                        Supported: txt, pdf, png, jpg, jpeg, gif, doc, docx, xls, xlsx, zip, mp3, mp4
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-primary btn-lg w-100" id="uploadBtn">
+                                    <i class="bi bi-upload"></i> Upload File
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Files Section -->
+        <div class="card fade-in">
+            <div class="card-header files-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3 class="card-title mb-0">
+                        {% if show_trash %}
+                            <i class="bi bi-trash"></i> Trash
+                        {% else %}
+                            <i class="bi bi-folder2-open"></i> My Files
+                        {% endif %}
+                        <span class="badge bg-light text-dark rounded-pill ms-2">{{ files|length }}</span>
+                    </h3>
+                    <div>
+                        {% if show_trash %}
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-sm btn-outline-light">
+                                <i class="bi bi-arrow-left"></i> Back to Files
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('dashboard', trash='true') }}" class="btn btn-sm btn-outline-light">
+                                <i class="bi bi-trash"></i> View Trash
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Category Filter (only show for active files) -->
+                {% if not show_trash %}
+                <div class="category-filter">
+                    <form method="GET" action="{{ url_for('dashboard') }}" class="row g-3 align-items-center">
+                        <div class="col-auto">
+                            <label class="col-form-label fw-bold">
+                                <i class="bi bi-funnel"></i> Filter by Category:
+                            </label>
+                        </div>
+                        <div class="col-auto">
+                            <select class="form-select" name="category" onchange="this.form.submit()">
+                                {% for c in categories %}
+                                    <option value="{{ c }}" {% if c == active_category %}selected{% endif %}>{{ c }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% if active_category != 'All' %}
+                        <div class="col-auto">
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-x-circle"></i> Clear Filter
+                            </a>
+                        </div>
+                        {% endif %}
+                    </form>
+                </div>
+                {% else %}
+                <!-- Trash Info -->
+                <div class="alert alert-warning">
+                    <i class="bi bi-info-circle"></i> 
+                    <strong>Trash Notice:</strong> Files in trash will be automatically deleted after 30 days. 
+                    You can restore them anytime before that.
+                </div>
+                {% endif %}
+                
+                {% if files %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th><i class="bi bi-file-earmark"></i> File Name</th>
+                                    {% if not show_trash %}
+                                    <th><i class="bi bi-tags"></i> Category</th>
+                                    {% endif %}
+                                    <th><i class="bi bi-hdd"></i> Size</th>
+                                    <th><i class="bi bi-calendar3"></i> {% if show_trash %}Deleted Date{% else %}Upload Date{% endif %}</th>
+                                    <th><i class="bi bi-gear"></i> Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for file in files %}
+                                <tr class="file-row">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            {% set ext = file.original_filename.rsplit('.', 1)[-1] | lower %}
+                                            {% if ext in ['png','jpg','jpeg','gif'] %}
+                                                <div class="file-type-icon image">
+                                                    <i class="bi bi-image"></i>
+                                                </div>
+                                            {% elif ext in ['pdf'] %}
+                                                <div class="file-type-icon pdf">
+                                                    <i class="bi bi-file-earmark-pdf"></i>
+                                                </div>
+                                            {% elif ext in ['doc','docx','xls','xlsx','txt'] %}
+                                                <div class="file-type-icon document">
+                                                    <i class="bi bi-file-earmark-text"></i>
+                                                </div>
+                                            {% elif ext in ['mp3'] %}
+                                                <div class="file-type-icon audio">
+                                                    <i class="bi bi-music-note"></i>
+                                                </div>
+                                            {% elif ext in ['mp4'] %}
+                                                <div class="file-type-icon video">
+                                                    <i class="bi bi-play-circle"></i>
+                                                </div>
+                                            {% elif ext in ['zip'] %}
+                                                <div class="file-type-icon archive">
+                                                    <i class="bi bi-file-earmark-zip"></i>
+                                                </div>
+                                            {% else %}
+                                                <div class="file-type-icon other">
+                                                    <i class="bi bi-file-earmark"></i>
+                                                </div>
+                                            {% endif %}
+                                            <div class="flex-grow-1">
+                                                <div class="fw-bold" id="name-display-{{ file.id }}">{{ file.original_filename }}</div>
+                                                <input class="form-control form-control-sm d-none" 
+                                                       id="name-input-{{ file.id }}" 
+                                                       value="{{ file.original_filename }}">
+                                                {% if ext in ['png','jpg','jpeg','gif'] %}
+                                                    <div class="mt-2">
+                                                        <img src="{{ url_for('static', filename='uploads/' + file.filename) }}" 
+                                                             alt="thumb" class="file-preview" 
+                                                             style="max-width: 120px; max-height: 80px;">
+                                                    </div>
+                                                {% elif ext in ['pdf'] %}
+                                                    <div class="mt-2">
+                                                        <span class="badge bg-danger">
+                                                            <i class="bi bi-file-earmark-pdf"></i> PDF Document
+                                                        </span>
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    {% if not show_trash %}
+                                    <td>
+                                        <span class="badge bg-secondary">{{ file.category or 'Others' }}</span>
+                                    </td>
+                                    {% endif %}
+                                    <td>
+                                        <span class="badge bg-info">{{ file.file_size|filesize }}</span>
+                                    </td>
+                                    <td>
+                                        {% if show_trash %}
+                                            {{ file.deleted_at.strftime('%Y-%m-%d %H:%M') if file.deleted_at else 'Unknown' }}
+                                            {% if file.deleted_at %}
+                                                {% set days_ago = (file.deleted_at - file.upload_date).days %}
+                                                <br><small class="text-muted">{{ days_ago }} days old when deleted</small>
+                                            {% endif %}
+                                        {% else %}
+                                            {{ file.upload_date.strftime('%Y-%m-%d %H:%M') }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if show_trash %}
+                                            <!-- Trash Actions -->
+                                            <a href="{{ url_for('restore_file', file_id=file.id) }}" 
+                                               class="btn btn-sm btn-success" 
+                                               onclick="return confirm('Are you sure you want to restore this file?');" 
+                                               title="Restore">
+                                                <i class="bi bi-arrow-counterclockwise"></i>
+                                            </a>
+                                            <a href="{{ url_for('permanent_delete_file', file_id=file.id) }}" 
+                                               class="btn btn-sm btn-danger" 
+                                               onclick="return confirm('Are you sure you want to permanently delete this file? This cannot be undone!');" 
+                                               title="Permanent Delete">
+                                                <i class="bi bi-trash-fill"></i>
+                                            </a>
+                                            {% if file.deleted_at %}
+                                                {% set days_since_deletion = (file.deleted_at - file.upload_date).days %}
+                                                {% if days_since_deletion > 25 %}
+                                                    <span class="badge bg-warning text-dark ms-1" title="Expires soon">
+                                                        <i class="bi bi-exclamation-triangle"></i> Expires Soon
+                                                    </span>
+                                                {% endif %}
+                                            {% endif %}
+                                        {% else %}
+                                            <!-- Normal Actions -->
+                                            <a href="{{ url_for('download_file', file_id=file.id) }}" 
+                                               class="btn btn-sm btn-success" title="Download">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                            <button class="btn btn-sm btn-info" 
+                                                    onclick="shareFile({{ file.id }}, '{{ file.original_filename }}')" 
+                                                    title="Share">
+                                                <i class="bi bi-share"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-warning" 
+                                                    onclick="toggleRename({{ file.id }})" 
+                                                    title="Rename">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                            <button class="btn btn-sm btn-secondary" 
+                                                    onclick="showVersions({{ file.id }}, '{{ file.original_filename }}')" 
+                                                    title="Versions">
+                                                <i class="bi bi-clock-history"></i>
+                                            </button>
+                                            <a href="{{ url_for('delete_file', file_id=file.id) }}" 
+                                               class="btn btn-sm btn-danger" 
+                                               onclick="return confirm('Are you sure you want to move this file to trash? You can restore it within 30 days.');" 
+                                               title="Move to Trash">
+                                                <i class="bi bi-trash"></i>
+                                            </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        {% if show_trash %}
+                            <i class="bi bi-trash text-muted" style="font-size: 4rem;"></i>
+                            <h4 class="mt-3 text-muted">Trash is empty</h4>
+                            <p class="text-muted">Deleted files will appear here for 30 days before being permanently removed.</p>
+                        {% else %}
+                            <i class="bi bi-folder-x text-muted" style="font-size: 4rem;"></i>
+                            <h4 class="mt-3 text-muted">No files uploaded yet</h4>
+                            <p class="text-muted">Start by uploading your first file!</p>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Storage Stats -->
+        <div class="card mt-4 fade-in">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="bi bi-bar-chart"></i> Storage Statistics
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-4">
+                        <div class="stats-card">
+                            <div class="stats-icon primary">
+                                <i class="bi bi-files"></i>
+                            </div>
+                            <h5 class="fw-bold">Total Files</h5>
+                            <p class="lead mb-0">{{ files|length }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stats-card">
+                            <div class="stats-icon success">
+                                <i class="bi bi-hdd"></i>
+                            </div>
+                            <h5 class="fw-bold">Storage Used</h5>
+                            <p class="lead mb-0">
+                                {% set total_size = files|sum(attribute='file_size') %}
+                                {{ total_size|filesize }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stats-card">
+                            <div class="stats-icon info">
+                                <i class="bi bi-shield-check"></i>
+                            </div>
+                            <h5 class="fw-bold">Security</h5>
+                            <p class="lead mb-0">Protected</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal fade" id="shareModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-share"></i> Share File: <span id="shareFileName"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Expiration Time</label>
+                    <select class="form-select" id="expirationTime">
+                        <option value="1">1 Hour</option>
+                        <option value="24" selected>24 Hours</option>
+                        <option value="72">3 Days</option>
+                        <option value="168">1 Week</option>
+                        <option value="0">Never</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Download Limit (optional)</label>
+                    <input type="number" class="form-control" id="downloadLimit" 
+                           placeholder="Leave empty for unlimited" min="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Password (optional)</label>
+                    <input type="password" class="form-control" id="sharePassword" placeholder="Set a password for access">
+                </div>
+                <div class="mb-3 form-check">
+                    <input class="form-check-input" type="checkbox" id="allowDownload" checked>
+                    <label class="form-check-label" for="allowDownload">
+                        Allow downloads
+                    </label>
+                </div>
+                <div id="shareResult" style="display: none;">
+                    <div class="alert alert-success">
+                        <h6>Share link generated!</h6>
+                        <div class="input-group mt-2">
+                            <input type="text" class="form-control" id="shareLink" readonly>
+                            <button class="btn btn-outline-secondary" onclick="copyShareLink()" type="button">
+                                <i class="bi bi-clipboard"></i> Copy
+                            </button>
+                        </div>
+                    </div>
+                    <button class="btn btn-warning btn-sm" onclick="revokeShare()">
+                        <i class="bi bi-x-circle"></i> Revoke Share Link
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="generateShareLink()" id="generateBtn">
+                    <i class="bi bi-link-45deg"></i> Generate Share Link
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Versions Modal -->
+<div class="modal fade" id="versionsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-clock-history"></i> File Versions: <span id="versionsFileName"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Upload New Version</label>
+                    <input type="file" class="form-control" id="newVersionFile">
+                    <button class="btn btn-primary btn-sm mt-2" onclick="uploadNewVersion()">
+                        <i class="bi bi-upload"></i> Upload New Version
+                    </button>
+                </div>
+                <hr>
+                <div id="versionsList">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .upload-section {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        border: 2px dashed rgba(102, 126, 234, 0.3);
+        border-radius: 20px;
+        padding: 2rem;
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+
+    .upload-section:hover {
+        border-color: rgba(102, 126, 234, 0.5);
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+        transform: translateY(-2px);
+    }
+
+    .file-preview {
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+
+    .file-preview:hover {
+        transform: scale(1.05);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    }
+
+    .stats-card {
+        background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%);
+        border-radius: 20px;
+        padding: 2rem;
+        text-align: center;
+        transition: all 0.3s ease;
+        border: 1px solid rgba(255,255,255,0.3);
+    }
+
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+    }
+
+    .stats-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1rem;
+        font-size: 1.5rem;
+        color: white;
+    }
+
+    .stats-icon.primary { background: var(--primary-gradient); }
+    .stats-icon.success { background: var(--success-gradient); }
+    .stats-icon.info { background: var(--secondary-gradient); }
+
+    .btn-sm {
+        border-radius: 8px;
+        padding: 6px 12px;
+        margin: 2px;
+        font-size: 0.85rem;
+        transition: all 0.3s ease;
+    }
+
+    .btn-sm:hover {
+        transform: translateY(-1px) scale(1.05);
+    }
+
+    .category-filter {
+        background: rgba(255,255,255,0.9);
+        border-radius: 15px;
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .file-row {
+        transition: all 0.3s ease;
+    }
+
+    .file-row:hover {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+        transform: translateX(5px);
+    }
+
+    .modal-backdrop {
+        backdrop-filter: blur(5px);
+    }
+
+    .version-item {
+        background: rgba(255,255,255,0.9);
+        border-radius: 12px;
+        padding: 1rem;
+        margin-bottom: 0.5rem;
+        border: 1px solid rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+
+    .version-item:hover {
+        transform: translateX(5px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        background: rgba(255,255,255,1);
+    }
+
+    .version-current {
+        background: linear-gradient(135deg, rgba(67, 233, 123, 0.1) 0%, rgba(56, 249, 215, 0.1) 100%);
+        border: 1px solid rgba(67, 233, 123, 0.3);
+    }
+
+    .progress-ring {
+        width: 40px;
+        height: 40px;
+        transform: rotate(-90deg);
+    }
+
+    .progress-ring-circle {
+        stroke: #667eea;
+        stroke-width: 3;
+        fill: transparent;
+        stroke-dasharray: 113;
+        stroke-dashoffset: 113;
+        transition: stroke-dashoffset 0.3s ease;
+    }
+
+    .loading-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        backdrop-filter: blur(5px);
+    }
+
+    .loading-spinner {
+        width: 60px;
+        height: 60px;
+        border: 4px solid rgba(255,255,255,0.3);
+        border-top: 4px solid #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .fade-in {
+        animation: fadeIn 0.5s ease-in;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-in {
+        animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(0); }
+    }
+
+    /* Enhanced file type indicators */
+    .file-type-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 12px;
+        color: white;
+        font-weight: bold;
+        font-size: 0.8rem;
+    }
+
+    .file-type-icon.pdf { background: linear-gradient(135deg, #ff6b6b, #ee5a24); }
+    .file-type-icon.image { background: linear-gradient(135deg, #4ecdc4, #44a08d); }
+    .file-type-icon.document { background: linear-gradient(135deg, #45b7d1, #96c93d); }
+    .file-type-icon.audio { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .file-type-icon.video { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+    .file-type-icon.archive { background: linear-gradient(135deg, #43e97b, #38f9d7); }
+    .file-type-icon.other { background: linear-gradient(135deg, #667eea, #764ba2); }
+</style>
+
+<script>
+let currentFileId = null;
+
+function shareFile(fileId, fileName) {
+    currentFileId = fileId;
+    document.getElementById('shareFileName').textContent = fileName;
+    document.getElementById('shareResult').style.display = 'none';
+    document.getElementById('generateBtn').style.display = 'block';
+    
+    const modal = new bootstrap.Modal(document.getElementById('shareModal'));
+    modal.show();
+}
+
+function generateShareLink() {
+    const expirationTime = document.getElementById('expirationTime').value;
+    const downloadLimit = document.getElementById('downloadLimit').value;
+    const password = document.getElementById('sharePassword').value;
+    const allowDownload = document.getElementById('allowDownload').checked;
+    
+    const data = {
+        expires_in: expirationTime === '0' ? null : parseInt(expirationTime),
+        max_downloads: downloadLimit ? parseInt(downloadLimit) : null,
+        password: password ? password : null,
+        allow_download: allowDownload
+    };
+    
+    fetch(`/share/${currentFileId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('shareLink').value = data.share_url;
+            document.getElementById('shareResult').style.display = 'block';
+            document.getElementById('generateBtn').style.display = 'none';
+        } else {
+            alert('Error generating share link');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error generating share link');
+    });
+}
+
+function copyShareLink() {
+    const shareLink = document.getElementById('shareLink');
+    shareLink.select();
+    shareLink.setSelectionRange(0, 99999);
+    document.execCommand('copy');
+    
+    // Show feedback
+    const button = event.target.closest('button');
+    const originalHTML = button.innerHTML;
+    button.innerHTML = '<i class="bi bi-check"></i> Copied!';
+    button.classList.add('btn-success');
+    button.classList.remove('btn-outline-secondary');
+    
+    setTimeout(() => {
+        button.innerHTML = originalHTML;
+        button.classList.remove('btn-success');
+        button.classList.add('btn-outline-secondary');
+    }, 2000);
+}
+
+function revokeShare() {
+    if (confirm('Are you sure you want to revoke this share link?')) {
+        fetch(`/revoke_share/${currentFileId}`, {
+            method: 'POST',
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('Share link revoked successfully');
+                bootstrap.Modal.getInstance(document.getElementById('shareModal')).hide();
+            } else {
+                alert('Error revoking share link');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error revoking share link');
+        });
+    }
+}
+
+function toggleRename(fileId) {
+    const display = document.getElementById(`name-display-${fileId}`);
+    const input = document.getElementById(`name-input-${fileId}`);
+    const isHidden = input.classList.contains('d-none');
+    if (isHidden) {
+        input.classList.remove('d-none');
+        display.classList.add('d-none');
+        input.focus();
+        input.addEventListener('keydown', function onKey(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitRename(fileId, input.value);
+                input.removeEventListener('keydown', onKey);
+            } else if (e.key === 'Escape') {
+                input.classList.add('d-none');
+                display.classList.remove('d-none');
+                input.removeEventListener('keydown', onKey);
+            }
+        });
+        input.addEventListener('blur', () => {
+            input.classList.add('d-none');
+            display.classList.remove('d-none');
+        }, { once: true });
+    } else {
+        input.classList.add('d-none');
+        display.classList.remove('d-none');
+    }
+}
+
+function submitRename(fileId, newName) {
+    fetch(`/rename/${fileId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_name: newName })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById(`name-display-${fileId}`).textContent = data.new_name;
+        } else {
+            alert(data.error || 'Rename failed');
+        }
+    })
+    .catch(() => alert('Rename failed'));
+}
+
+let currentVersionsFileId = null;
+
+function showVersions(fileId, fileName) {
+    currentVersionsFileId = fileId;
+    document.getElementById('versionsFileName').textContent = fileName;
+    document.getElementById('versionsList').innerHTML = `
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    `;
+    
+    const modal = new bootstrap.Modal(document.getElementById('versionsModal'));
+    modal.show();
+    
+    // Load versions
+    fetch(`/files/${fileId}/versions`)
+        .then(response => response.json())
+        .then(data => {
+                if (data.versions && data.versions.length > 0) {
+                let html = '';
+                data.versions.forEach((version, index) => {
+                    const isCurrent = version.version_number === data.versions[0].version_number;
+                    html += `
+                        <div class="version-item ${isCurrent ? 'version-current' : ''} slide-in" style="animation-delay: ${index * 0.1}s">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="flex-grow-1">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <h6 class="mb-0 me-2">
+                                            Version ${version.version_number}
+                                        </h6>
+                                        ${isCurrent ? '<span class="badge bg-success"><i class="bi bi-check-circle"></i> Current</span>' : ''}
+                                    </div>
+                                    <p class="mb-1 fw-bold">${version.original_filename}</p>
+                                    <small class="text-muted">
+                                        <i class="bi bi-calendar3"></i> ${new Date(version.created_at).toLocaleString()} • 
+                                        <i class="bi bi-hdd"></i> ${formatFileSize(version.file_size)}
+                                    </small>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <a href="/files/${fileId}/versions/${version.id}/download" 
+                                       class="btn btn-sm btn-outline-primary" title="Download Version">
+                                        <i class="bi bi-download"></i>
+                                    </a>
+                                    ${!isCurrent ? `
+                                        <button class="btn btn-sm btn-outline-warning" 
+                                                onclick="revertVersion(${version.id})" title="Revert to this version">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                document.getElementById('versionsList').innerHTML = html;
+            } else {
+                document.getElementById('versionsList').innerHTML = `
+                    <div class="text-center text-muted">
+                        <i class="bi bi-clock-history" style="font-size: 3rem;"></i>
+                        <p class="mt-2">No versions found</p>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('versionsList').innerHTML = `
+                <div class="alert alert-danger">Error loading versions</div>
+            `;
+        });
+}
+
+function uploadNewVersion() {
+    const fileInput = document.getElementById('newVersionFile');
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        showNotification('Please select a file', 'warning');
+        return;
+    }
+    
+    // Show loading overlay
+    showLoadingOverlay();
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    fetch(`/files/${currentVersionsFileId}/versions`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        hideLoadingOverlay();
+        if (data.success) {
+            showNotification('New version uploaded successfully!', 'success');
+            showVersions(currentVersionsFileId, document.getElementById('versionsFileName').textContent);
+            fileInput.value = '';
+            // Refresh the main page to show updated file info
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showNotification(data.error || 'Upload failed', 'error');
+        }
+    })
+    .catch(error => {
+        hideLoadingOverlay();
+        console.error('Error:', error);
+        showNotification('Upload failed', 'error');
+    });
+}
+
+function revertVersion(versionId) {
+    if (confirm('Are you sure you want to revert to this version? This will create a new version from the current file.')) {
+        fetch(`/files/${currentVersionsFileId}/versions/${versionId}/revert`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('File reverted successfully!');
+                showVersions(currentVersionsFileId, document.getElementById('versionsFileName').textContent);
+                // Refresh the main page to show updated file info
+                location.reload();
+            } else {
+                alert(data.error || 'Revert failed');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Revert failed');
+        });
+    }
+}
+
+function formatFileSize(size) {
+    for (unit of ['B', 'KB', 'MB', 'GB']) {
+        if (size < 1024.0) {
+            return `${size.toFixed(1)} ${unit}`;
+        }
+        size /= 1024.0;
+    }
+    return `${size.toFixed(1)} TB`;
+}
+
+function showLoadingOverlay() {
+    const overlay = document.createElement('div');
+    overlay.className = 'loading-overlay';
+    overlay.id = 'loadingOverlay';
+    overlay.innerHTML = `
+        <div class="text-center text-white">
+            <div class="loading-spinner"></div>
+            <p class="mt-3">Processing...</p>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+
+function hideLoadingOverlay() {
+    const overlay = document.getElementById('loadingOverlay');
+    if (overlay) {
+        overlay.remove();
+    }
+}
+
+function showNotification(message, type = 'info') {
+    const notification = document.createElement('div');
+    notification.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show position-fixed`;
+    notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    notification.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(notification);
+    
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.remove();
+        }
+    }, 5000);
+}
+
+// Add file input change handler for better UX
+document.addEventListener('DOMContentLoaded', function() {
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    
+    if (fileInput && uploadBtn) {
+        fileInput.addEventListener('change', function() {
+            if (this.files.length > 0) {
+                uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload ' + this.files[0].name;
+                uploadBtn.classList.add('btn-success');
+                uploadBtn.classList.remove('btn-primary');
+            } else {
+                uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload File';
+                uploadBtn.classList.remove('btn-success');
+                uploadBtn.classList.add('btn-primary');
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
