@@ -290,5 +290,3 @@ For support, email your-email@example.com or create an issue in the repository.
 
 ---
 
-**Built with ❤️ using Flask, Bootstrap, and modern web technologies.**
-
