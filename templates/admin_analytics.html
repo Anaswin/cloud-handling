@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-graph-up"></i> System Analytics
+                </h3>
+                <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light btn-sm">
+                    <i class="bi bi-arrow-left"></i> Back to Admin
+                </a>
+            </div>
+            <div class="card-body">
+                <!-- User Growth -->
+                {% if user_growth %}
+                <div class="mb-4">
+                    <h5>User Growth</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>New Users</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for growth in user_growth %}
+                                <tr>
+                                    <td>{{ growth.date }}</td>
+                                    <td>{{ growth.count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Revenue by Month -->
+                {% if revenue_by_month %}
+                <div class="mb-4">
+                    <h5>Revenue by Month</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Month</th>
+                                    <th>Revenue (₹)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for revenue in revenue_by_month %}
+                                <tr>
+                                    <td>{{ revenue.month }}</td>
+                                    <td>₹{{ revenue.revenue }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Most Active Users -->
+                {% if most_active_users %}
+                <div class="mb-4">
+                    <h5>Most Active Users</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Activity Count</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in most_active_users %}
+                                <tr>
+                                    <td>{{ user.username }}</td>
+                                    <td>{{ user.activity_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Storage Distribution -->
+                {% if storage_distribution %}
+                <div class="mb-4">
+                    <h5>Storage Distribution by File Size</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Size Category</th>
+                                    <th>File Count</th>
+                                    <th>Total Size</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for dist in storage_distribution %}
+                                <tr>
+                                    <td>{{ dist.size_category }}</td>
+                                    <td>{{ dist.count }}</td>
+                                    <td>{{ dist.total_size|filesize }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

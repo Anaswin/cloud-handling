@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title mb-0">
+                    <i class="bi bi-shield-lock"></i> Admin Dashboard
+                </h3>
+                <div>
+                    <a href="{{ url_for('admin_analytics') }}" class="btn btn-info btn-sm me-2">
+                        <i class="bi bi-graph-up"></i> Analytics
+                    </a>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-light btn-sm">
+                        <i class="bi bi-arrow-left"></i> Back to User View
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-muted mb-3">
+                    View and manage users, plans, and subscriptions. User file contents are not accessible from this panel.
+                </p>
+                <div class="row text-center">
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon primary">
+                                <i class="bi bi-people"></i>
+                            </div>
+                            <h6 class="fw-bold">Total Users</h6>
+                            <p class="lead mb-0">{{ users|length }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon success">
+                                <i class="bi bi-gift"></i>
+                            </div>
+                            <h6 class="fw-bold">Active Plans</h6>
+                            <p class="lead mb-0">{{ plans|selectattr('is_active')|list|length }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon info">
+                                <i class="bi bi-card-checklist"></i>
+                            </div>
+                            <h6 class="fw-bold">Total Payments</h6>
+                            <p class="lead mb-0">{{ total_payments }}</p>
+                            <small><a href="{{ url_for('admin_payment_logs') }}" style="color: var(--text-primary, #212529);">View All</a></small>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon warning">
+                                <i class="bi bi-currency-rupee"></i>
+                            </div>
+                            <h6 class="fw-bold">Total Revenue</h6>
+                            <p class="lead mb-0">₹{{ total_revenue|default(0) }}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="row text-center mt-3">
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon primary">
+                                <i class="bi bi-hdd-stack"></i>
+                            </div>
+                            <h6 class="fw-bold">Total Storage</h6>
+                            <p class="lead mb-0">{{ total_storage_used|filesize|default('0 B') }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon success">
+                                <i class="bi bi-files"></i>
+                            </div>
+                            <h6 class="fw-bold">Total Files</h6>
+                            <p class="lead mb-0">{{ total_files|default(0) }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon info">
+                                <i class="bi bi-check-circle"></i>
+                            </div>
+                            <h6 class="fw-bold">Active Subs</h6>
+                            <p class="lead mb-0">{{ active_subscriptions|default(0) }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="stats-card">
+                            <div class="stats-icon warning">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                            <h6 class="fw-bold">Recent Activity</h6>
+                            <p class="lead mb-0">{{ recent_activities|length|default(0) }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% if storage_by_category %}
+                <div class="mt-4">
+                    <h6 class="mb-3">Storage by Category (All Users)</h6>
+                    <div class="row">
+                        {% for category, size, count in storage_by_category %}
+                        <div class="col-md-6 mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span><strong>{{ category or 'Others' }}</strong> ({{ count }} files)</span>
+                                <span class="fw-bold">{{ size|filesize }}</span>
+                            </div>
+                            <div class="progress" style="height: 20px;">
+                                {% set cat_percent = (size / total_storage_used * 100) if total_storage_used > 0 else 0 %}
+                                <div class="progress-bar" role="progressbar" style="width: {{ cat_percent }}%">
+                                    {{ "%.1f"|format(cat_percent) }}%
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Users -->
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-people"></i> Users
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Email</th>
+                                <th>Plan</th>
+                                <th>Storage</th>
+                                <th>Files</th>
+                                <th>Activity</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in users %}
+                            {% set sub = u.active_subscription %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        {% if u.is_admin %}
+                                            <span class="badge bg-danger me-2">Admin</span>
+                                        {% endif %}
+                                        {{ u.username }}
+                                    </div>
+                                </td>
+                                <td>{{ u.email }}</td>
+                                <td>
+                                    {% if sub %}
+                                        <span class="badge bg-success">{{ sub.plan.name }}</span><br>
+                                        <small class="text-muted">Expires {{ sub.expires_at.strftime('%Y-%m-%d') }}</small>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Free (5GB)</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">
+                                        {{ u.storage_used|filesize }} / {{ u.storage_limit|filesize }}
+                                    </span>
+                                    {% set user_storage_percent = (u.storage_used / u.storage_limit * 100) if u.storage_limit > 0 else 0 %}
+                                    <div class="progress mt-1" style="height: 5px;">
+                                        <div class="progress-bar {% if user_storage_percent >= 90 %}bg-danger{% elif user_storage_percent >= 75 %}bg-warning{% else %}bg-success{% endif %}" 
+                                             style="width: {{ user_storage_percent }}%"></div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ u.file_count|default(0) }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">{{ u.activity_count|default(0) }}</span>
+                                </td>
+                                <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <a href="{{ url_for('admin_view_user_files', user_id=u.id) }}" class="btn btn-sm btn-outline-info" title="View Files">
+                                            <i class="bi bi-folder"></i>
+                                        </a>
+                                        <form method="POST" action="{{ url_for('admin_toggle_user_admin', user_id=u.id) }}" style="display: inline;">
+                                            <button class="btn btn-sm {% if u.is_admin %}btn-outline-danger{% else %}btn-outline-primary{% endif %}" title="Toggle Admin">
+                                                {% if u.is_admin %}<i class="bi bi-shield-slash"></i>{% else %}<i class="bi bi-shield-check"></i>{% endif %}
+                                            </button>
+                                        </form>
+                                        <button class="btn btn-sm btn-outline-warning" onclick="resetPassword({{ u.id }}, '{{ u.username }}')" title="Reset Password">
+                                            <i class="bi bi-key"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="forceLogout({{ u.id }}, '{{ u.username }}')" title="Force Logout">
+                                            <i class="bi bi-box-arrow-right"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Plans -->
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-gift"></i> Plans
+                </h5>
+            </div>
+            <div class="card-body">
+                    <div class="list-group">
+                    {% for plan in plans %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <div class="fw-bold">{{ plan.name }} ({{ plan.storage_gb }}GB)</div>
+                                <small class="text-muted">₹{{ plan.price }} / {{ (plan.duration_days / 30)|round|int }} months</small>
+                            </div>
+                            <div class="btn-group">
+                                <a href="{{ url_for('admin_edit_plan', plan_id=plan.id) }}" class="btn btn-sm btn-outline-primary" title="Edit Plan">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form method="POST" action="{{ url_for('admin_toggle_plan', plan_id=plan.id) }}" style="display: inline;">
+                                    <button class="btn btn-sm {% if plan.is_active %}btn-success{% else %}btn-secondary{% endif %}" title="Toggle Active">
+                                        {% if plan.is_active %}<i class="bi bi-check-circle"></i>{% else %}<i class="bi bi-slash-circle"></i>{% endif %}
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Subscriptions -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-card-checklist"></i> Recent Subscriptions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Plan</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sub in subscriptions %}
+                            <tr>
+                                <td>{{ sub.user.username }}</td>
+                                <td>{{ sub.plan.name }}</td>
+                                <td>
+                                    <span class="badge {% if sub.status == 'active' %}bg-success{% elif sub.status == 'pending' %}bg-warning{% else %}bg-secondary{% endif %}">
+                                        {{ sub.status|capitalize }}
+                                    </span>
+                                    {% if sub.expires_at %}
+                                        <br><small class="text-muted">Exp: {{ sub.expires_at.strftime('%Y-%m-%d') }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if sub.status == 'active' %}
+                                    <form method="POST" action="{{ url_for('admin_cancel_subscription', subscription_id=sub.id) }}" onsubmit="return confirm('Cancel this subscription?');">
+                                        <button class="btn btn-sm btn-outline-danger">Cancel</button>
+                                    </form>
+                                    {% else %}
+                                        <small class="text-muted">-</small>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activity -->
+{% if recent_activities %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-clock-history"></i> Recent System Activity
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Action</th>
+                                <th>Description</th>
+                                <th>File</th>
+                                <th>IP Address</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for activity in recent_activities %}
+                            <tr>
+                                <td>{{ activity.user.username }}</td>
+                                <td>
+                                    <span class="badge bg-{% if activity.action == 'upload' %}success{% elif activity.action == 'download' %}primary{% elif activity.action == 'delete' %}danger{% elif activity.action == 'share' %}info{% else %}secondary{% endif %}">
+                                        {{ activity.action|title }}
+                                    </span>
+                                </td>
+                                <td>{{ activity.description or '-' }}</td>
+                                <td>
+                                    {% if activity.file %}
+                                        {{ activity.file.original_filename }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>{{ activity.ip_address or '-' }}</td>
+                                <td>{{ activity.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Reset Password Modal -->
+<div class="modal fade" id="resetPasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Reset Password</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="resetPasswordForm" method="POST">
+                <div class="modal-body">
+                    <p>Are you sure you want to reset the password for user <strong id="resetUsername"></strong>?</p>
+                    <p class="text-muted"><small>A temporary password will be generated and displayed after reset.</small></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Force Logout Modal -->
+<div class="modal fade" id="forceLogoutModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Force Logout</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="forceLogoutForm" method="POST">
+                <div class="modal-body">
+                    <p>Are you sure you want to force logout user <strong id="logoutUsername"></strong>?</p>
+                    <p class="text-muted"><small>The user will be logged out on their next request.</small></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Force Logout</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function resetPassword(userId, username) {
+    document.getElementById('resetUsername').textContent = username;
+    document.getElementById('resetPasswordForm').action = `/admin/users/${userId}/reset_password`;
+    new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
+}
+
+function forceLogout(userId, username) {
+    document.getElementById('logoutUsername').textContent = username;
+    document.getElementById('forceLogoutForm').action = `/admin/users/${userId}/force_logout`;
+    new bootstrap.Modal(document.getElementById('forceLogoutModal')).show();
+}
+</script>
+
+<style>
+.stats-card {
+    background: var(--bg-secondary, #FFFFFF);
+    border: 1px solid var(--border-color, #E9ECEF);
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow-sm, 0 2px 4px rgba(0,0,0,0.05));
+}
+
+.stats-card:hover {
+    box-shadow: var(--shadow-md, 0 4px 12px rgba(0,0,0,0.08));
+    border-color: var(--primary-color, #4A90E2);
+}
+
+.stats-card h6 {
+    color: var(--text-primary, #212529);
+    margin-bottom: 0.5rem;
+}
+
+.stats-card .lead {
+    color: var(--text-primary, #212529);
+    font-weight: 600;
+}
+
+.stats-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1rem;
+    font-size: 1.3rem;
+    color: white;
+}
+
+.stats-icon.primary { background: var(--primary-color, #4A90E2); }
+.stats-icon.success { background: var(--success-color, #28A745); }
+.stats-icon.info { background: var(--info-color, #17A2B8); }
+.stats-icon.warning { background: var(--warning-color, #FFC107); }
+</style>
+{% endblock %}
+

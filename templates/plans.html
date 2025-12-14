@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Subscription Plans - Cloud File Storage{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card fade-in mb-4">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="bi bi-star-fill"></i> Choose Your Plan
+                </h3>
+            </div>
+            <div class="card-body">
+                {% if active_subscription %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 
+                    <strong>Active Subscription:</strong> You currently have the <strong>{{ active_subscription.plan.name }}</strong> plan 
+                    ({{ active_subscription.plan.storage_gb }}GB) until {{ active_subscription.expires_at.strftime('%B %d, %Y') }}.
+                </div>
+                {% endif %}
+                
+                <div class="row">
+                    {% for plan in plans %}
+                    <div class="col-md-4 mb-4">
+                        <div class="card plan-card h-100 {% if active_subscription and active_subscription.plan_id == plan.id %}border-success border-3{% endif %}">
+                            <div class="card-body text-center">
+                                <div class="plan-icon mb-3">
+                                    {% if plan.storage_gb >= 1024 %}
+                                        <i class="bi bi-trophy-fill text-warning" style="font-size: 3rem;"></i>
+                                    {% elif plan.storage_gb >= 100 %}
+                                        <i class="bi bi-star-fill text-primary" style="font-size: 3rem;"></i>
+                                    {% else %}
+                                        <i class="bi bi-check-circle-fill text-success" style="font-size: 3rem;"></i>
+                                    {% endif %}
+                                </div>
+                                <h4 class="fw-bold">{{ plan.name }}</h4>
+                                <h2 class="text-primary mb-3">
+                                    ₹{{ plan.price }}
+                                    <small class="text-muted" style="font-size: 0.5em;">/ {{ (plan.duration_days / 30)|round|int }} months</small>
+                                </h2>
+                                <ul class="list-unstyled text-start mb-4" style="min-height: 300px;">
+                                    {% set plan_features = plan.get_features() %}
+                                    {% if plan_features %}
+                                        {% for feature in plan_features %}
+                                        <li class="mb-2">
+                                            <i class="bi bi-check-circle-fill text-success"></i> 
+                                            {{ feature }}
+                                        </li>
+                                        {% endfor %}
+                                    {% else %}
+                                        <li class="mb-2">
+                                            <i class="bi bi-check-circle-fill text-success"></i> 
+                                            <strong>{{ plan.storage_gb }}GB</strong> Storage
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="bi bi-check-circle-fill text-success"></i> 
+                                            Valid for <strong>{{ (plan.duration_days / 30)|round|int }} months</strong>
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="bi bi-check-circle-fill text-success"></i> 
+                                            All Premium Features
+                                        </li>
+                                        <li class="mb-2">
+                                            <i class="bi bi-check-circle-fill text-success"></i> 
+                                            Priority Support
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                                {% if active_subscription and active_subscription.plan_id == plan.id %}
+                                    <button class="btn btn-success w-100" disabled>
+                                        <i class="bi bi-check-circle"></i> Current Plan
+                                    </button>
+                                {% else %}
+                                    <form method="POST" action="{{ url_for('subscribe', plan_id=plan.id) }}">
+                                        <button type="submit" class="btn btn-primary w-100 btn-lg">
+                                            <i class="bi bi-credit-card"></i> Subscribe Now
+                                        </button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="mt-4 text-center">
+                    <p class="text-muted">
+                        <i class="bi bi-shield-check"></i> Secure payment powered by Razorpay
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .plan-card {
+        transition: all 0.3s ease;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    
+    .plan-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+    
+    .plan-icon {
+        margin: 1rem 0;
+    }
+</style>
+{% endblock %}
+

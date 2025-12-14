@@ -1,0 +1,348 @@
+{% extends "base.html" %}
+
+{% block title %}Payment - Cloud File Storage{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card fade-in">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="bi bi-credit-card"></i> Complete Payment
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <h4>{{ plan.name }} Plan</h4>
+                    <h2 class="text-primary">₹{{ plan.price }}</h2>
+                    <p class="text-muted">{{ plan.storage_gb }}GB Storage for {{ (plan.duration_days / 30)|round|int }} months</p>
+                </div>
+                
+                <!-- Payment Method Selection -->
+                <div class="mb-4">
+                    <label class="form-label fw-bold">
+                        <i class="bi bi-wallet2"></i> Select Payment Method
+                    </label>
+                    <div class="payment-methods">
+                        <div class="payment-method-option" data-method="card">
+                            <input type="radio" name="payment_method" id="method_card" value="card" checked>
+                            <label for="method_card" class="payment-method-label">
+                                <div class="method-icon">
+                                    <i class="bi bi-credit-card-2-front"></i>
+                                </div>
+                                <div class="method-details">
+                                    <strong>Credit/Debit Card</strong>
+                                    <small>Visa, Mastercard, RuPay, Amex</small>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="payment-method-option" data-method="upi">
+                            <input type="radio" name="payment_method" id="method_upi" value="upi">
+                            <label for="method_upi" class="payment-method-label">
+                                <div class="method-icon">
+                                    <i class="bi bi-phone"></i>
+                                </div>
+                                <div class="method-details">
+                                    <strong>UPI</strong>
+                                    <small>Google Pay, PhonePe, Paytm, BHIM</small>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="payment-method-option" data-method="netbanking">
+                            <input type="radio" name="payment_method" id="method_netbanking" value="netbanking">
+                            <label for="method_netbanking" class="payment-method-label">
+                                <div class="method-icon">
+                                    <i class="bi bi-bank"></i>
+                                </div>
+                                <div class="method-details">
+                                    <strong>Net Banking</strong>
+                                    <small>All major banks supported</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <form id="payment-form" method="POST" action="{{ url_for('payment_success') }}">
+                    <input type="hidden" name="razorpay_order_id" value="{{ order.id }}">
+                    <input type="hidden" name="razorpay_payment_id" id="razorpay_payment_id">
+                    <input type="hidden" name="razorpay_signature" id="razorpay_signature">
+                    <input type="hidden" name="payment_method" id="selected_payment_method" value="card">
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" id="pay-button" class="btn btn-primary btn-lg">
+                            <i class="bi bi-credit-card"></i> Pay ₹{{ plan.price }}
+                        </button>
+                        <a href="{{ url_for('payment_failed', order_id=order.id) }}" class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if not demo_mode %}
+<!-- Razorpay Checkout Script -->
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+    // Update selected payment method when user changes selection
+    document.querySelectorAll('input[name="payment_method"]').forEach(function(radio) {
+        radio.addEventListener('change', function() {
+            document.getElementById('selected_payment_method').value = this.value;
+            updatePayButton();
+        });
+    });
+    
+    function updatePayButton() {
+        const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
+        const payButton = document.getElementById('pay-button');
+        const icons = {
+            'card': 'bi-credit-card',
+            'upi': 'bi-phone',
+            'netbanking': 'bi-bank'
+        };
+        const texts = {
+            'card': 'Pay with Card',
+            'upi': 'Pay with UPI',
+            'netbanking': 'Pay via Net Banking'
+        };
+        payButton.innerHTML = `<i class="bi ${icons[selectedMethod]}"></i> ${texts[selectedMethod]} ₹{{ plan.price }}`;
+    }
+    
+    document.getElementById('pay-button').addEventListener('click', function(e) {
+        e.preventDefault();
+        
+        const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
+        document.getElementById('selected_payment_method').value = selectedMethod;
+        
+        // Map payment method to Razorpay method parameter
+        const methodMap = {
+            'card': 'card',
+            'upi': 'upi',
+            'netbanking': 'netbanking'
+        };
+        
+        var options = {
+            "key": "{{ key_id }}",
+            "amount": {{ order.amount }},
+            "currency": "{{ order.currency }}",
+            "name": "Cloud File Storage",
+            "description": "{{ plan.name }} Plan - {{ plan.storage_gb }}GB Storage",
+            "image": "https://your-logo-url.com/logo.png", // Add your logo URL
+            "order_id": "{{ order.id }}",
+            "method": methodMap[selectedMethod],
+            "handler": function (response) {
+                // Set hidden fields
+                document.getElementById('razorpay_payment_id').value = response.razorpay_payment_id;
+                document.getElementById('razorpay_signature').value = response.razorpay_signature;
+                
+                // Submit form
+                document.getElementById('payment-form').submit();
+            },
+            "prefill": {
+                "name": "{{ current_user.username }}",
+                "email": "{{ current_user.email }}"
+            },
+            "theme": {
+                "color": "#667eea"
+            },
+            "modal": {
+                "ondismiss": function() {
+                    window.location.href = "{{ url_for('payment_failed', order_id=order.id) }}";
+                }
+            }
+        };
+        
+        var rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (response) {
+            window.location.href = "{{ url_for('payment_failed', order_id=order.id) }}";
+        });
+        rzp.open();
+    });
+    
+    // Initialize button text
+    updatePayButton();
+</script>
+{% else %}
+<!-- Demo Mode Payment Processing -->
+<script>
+    // Update selected payment method when user changes selection
+    document.querySelectorAll('input[name="payment_method"]').forEach(function(radio) {
+        radio.addEventListener('change', function() {
+            document.getElementById('selected_payment_method').value = this.value;
+            updatePayButton();
+        });
+    });
+    
+    function updatePayButton() {
+        const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
+        const payButton = document.getElementById('pay-button');
+        const icons = {
+            'card': 'bi-credit-card',
+            'upi': 'bi-phone',
+            'netbanking': 'bi-bank'
+        };
+        const texts = {
+            'card': 'Complete Demo Payment (Card)',
+            'upi': 'Complete Demo Payment (UPI)',
+            'netbanking': 'Complete Demo Payment (Net Banking)'
+        };
+        payButton.innerHTML = `<i class="bi ${icons[selectedMethod]}"></i> ${texts[selectedMethod]} - ₹{{ plan.price }}`;
+    }
+    
+    document.getElementById('pay-button').addEventListener('click', function(e) {
+        e.preventDefault();
+        
+        const selectedMethod = document.querySelector('input[name="payment_method"]:checked').value;
+        document.getElementById('selected_payment_method').value = selectedMethod;
+        
+        const methodNames = {
+            'card': 'Card Payment',
+            'upi': 'UPI Payment',
+            'netbanking': 'Net Banking Payment'
+        };
+        
+        // Process payment
+        if (confirm(`Complete ${methodNames[selectedMethod]}? This will activate your subscription immediately.`)) {
+            // Set payment values
+            document.getElementById('razorpay_payment_id').value = 'demo_payment_' + Date.now() + '_' + selectedMethod;
+            document.getElementById('razorpay_signature').value = 'demo_sig_' + Date.now();
+            
+            // Submit form
+            document.getElementById('payment-form').submit();
+        }
+    });
+    
+    // Initialize button text
+    updatePayButton();
+</script>
+{% endif %}
+
+<style>
+    .fade-in {
+        animation: fadeIn 0.5s ease-in;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* Payment Method Selection Styles */
+    .payment-methods {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 1rem;
+    }
+    
+    .payment-method-option {
+        position: relative;
+    }
+    
+    .payment-method-option input[type="radio"] {
+        position: absolute;
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+    
+    .payment-method-label {
+        display: flex;
+        align-items: center;
+        padding: 1rem 1.5rem;
+        border: 1px solid var(--border-color, #E9ECEF);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: var(--bg-secondary, #FFFFFF);
+        gap: 1rem;
+    }
+    
+    .payment-method-label:hover {
+        border-color: var(--primary-color, #4A90E2);
+        background: var(--bg-tertiary, #F8F9FA);
+        box-shadow: var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.05));
+    }
+    
+    .payment-method-option input[type="radio"]:checked + .payment-method-label {
+        border-color: var(--primary-color, #4A90E2);
+        background: var(--bg-primary, #F0F7FF);
+        box-shadow: var(--shadow-md, 0 2px 8px rgba(74, 144, 226, 0.15));
+    }
+    
+    .payment-method-option input[type="radio"]:checked + .payment-method-label::before {
+        content: '✓';
+        position: absolute;
+        right: 1rem;
+        width: 24px;
+        height: 24px;
+        background: #4A90E2;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        font-size: 0.9rem;
+    }
+    
+    .method-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        color: white;
+        flex-shrink: 0;
+    }
+    
+    .payment-method-option[data-method="card"] .method-icon {
+        background: #4A90E2;
+    }
+    
+    .payment-method-option[data-method="upi"] .method-icon {
+        background: #17A2B8;
+    }
+    
+    .payment-method-option[data-method="netbanking"] .method-icon {
+        background: #28A745;
+    }
+    
+    .method-details {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    
+    .method-details strong {
+        font-size: 1rem;
+        color: #212529;
+    }
+    
+    .method-details small {
+        color: #6c757d;
+        font-size: 0.85rem;
+    }
+    
+    @media (max-width: 768px) {
+        .payment-method-label {
+            padding: 0.75rem 1rem;
+        }
+        
+        .method-icon {
+            width: 40px;
+            height: 40px;
+            font-size: 1.2rem;
+        }
+    }
+</style>
+{% endblock %}
+
